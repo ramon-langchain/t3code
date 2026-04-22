@@ -1,13 +1,17 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { memo, useMemo } from "react";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+import { gitBranchSearchInfiniteQueryOptions } from "../lib/gitReactQuery";
+import { useGitStatus } from "../lib/gitStatusState";
 import { useStore } from "../store";
 import { createProjectSelectorByRef, createThreadSelectorByRef } from "../storeSelectors";
 import {
   type EnvMode,
   type EnvironmentOption,
+  resolveBranchToolbarValue,
   resolveEffectiveEnvMode,
 } from "./BranchToolbar.logic";
 import { BranchToolbarBranchSelector } from "./BranchToolbarBranchSelector";
@@ -20,6 +24,7 @@ interface BranchToolbarProps {
   threadId: ThreadId;
   draftId?: DraftId;
   onEnvModeChange: (mode: EnvMode) => void;
+  onSelectWorktreeFromDefault: (defaultBranchName: string) => void;
   effectiveEnvModeOverride?: EnvMode;
   activeThreadBranchOverride?: string | null;
   onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
@@ -35,6 +40,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   threadId,
   draftId,
   onEnvModeChange,
+  onSelectWorktreeFromDefault,
   effectiveEnvModeOverride,
   activeThreadBranchOverride,
   onActiveThreadBranchOverrideChange,
@@ -74,6 +80,38 @@ export const BranchToolbar = memo(function BranchToolbar({
     });
   const envModeLocked = envLocked || (serverThread !== undefined && activeWorktreePath !== null);
 
+  const activeProjectCwd = activeProject?.cwd ?? null;
+  const branchCwd = activeWorktreePath ?? activeProjectCwd;
+  const branchStatusQuery = useGitStatus({ environmentId, cwd: branchCwd });
+  const { data: branchesSearchData } = useInfiniteQuery(
+    gitBranchSearchInfiniteQueryOptions({
+      environmentId,
+      cwd: branchCwd,
+      query: "",
+      enabled: !envModeLocked,
+    }),
+  );
+  const defaultBranchName = useMemo(() => {
+    const pages = branchesSearchData?.pages;
+    if (!pages) return null;
+    for (const page of pages) {
+      const match = page.branches.find((branch) => branch.isDefault && !branch.isRemote);
+      if (match) return match.name;
+    }
+    return null;
+  }, [branchesSearchData?.pages]);
+  const currentGitBranch = branchStatusQuery.data?.branch ?? null;
+  const activeThreadBranch =
+    activeThreadBranchOverride !== undefined
+      ? activeThreadBranchOverride
+      : (serverThread?.branch ?? draftThread?.branch ?? null);
+  const canonicalActiveBranch = resolveBranchToolbarValue({
+    envMode: effectiveEnvMode,
+    activeWorktreePath,
+    activeThreadBranch,
+    currentGitBranch,
+  });
+
   const showEnvironmentPicker =
     availableEnvironments && availableEnvironments.length > 1 && onEnvironmentChange;
 
@@ -97,7 +135,10 @@ export const BranchToolbar = memo(function BranchToolbar({
           envLocked={envModeLocked}
           effectiveEnvMode={effectiveEnvMode}
           activeWorktreePath={activeWorktreePath}
+          defaultBranchName={defaultBranchName}
+          currentBranchName={canonicalActiveBranch}
           onEnvModeChange={onEnvModeChange}
+          onSelectWorktreeFromDefault={onSelectWorktreeFromDefault}
         />
       </div>
 

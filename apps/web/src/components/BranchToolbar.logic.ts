@@ -46,6 +46,24 @@ export function resolveEnvModeLabel(mode: EnvMode): string {
   return mode === "worktree" ? "New worktree" : "Current checkout";
 }
 
+export const WORKTREE_FROM_DEFAULT_SELECT_VALUE = "worktree-from-default";
+
+export function resolveWorktreeFromDefaultLabel(defaultBranchName: string): string {
+  return `New worktree off of ${defaultBranchName}`;
+}
+
+export function shouldOfferWorktreeFromDefault(input: {
+  activeWorktreePath: string | null;
+  defaultBranchName: string | null;
+  currentBranchName: string | null;
+}): boolean {
+  const { activeWorktreePath, defaultBranchName, currentBranchName } = input;
+  if (activeWorktreePath) return false;
+  if (!defaultBranchName) return false;
+  if (!currentBranchName) return false;
+  return defaultBranchName !== currentBranchName;
+}
+
 export function resolveCurrentWorkspaceLabel(activeWorktreePath: string | null): string {
   return activeWorktreePath ? "Current worktree" : resolveEnvModeLabel("local");
 }

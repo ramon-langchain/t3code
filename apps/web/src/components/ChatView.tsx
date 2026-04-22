@@ -3175,6 +3175,33 @@ export default function ChatView(props: ChatViewProps) {
       setDraftThreadContext,
     ],
   );
+  const onSelectWorktreeFromDefault = useCallback(
+    (defaultBranchName: string) => {
+      if (canOverrideServerThreadEnvMode) {
+        setPendingServerThreadEnvMode("worktree");
+        setPendingServerThreadBranch(defaultBranchName);
+        scheduleComposerFocus();
+        return;
+      }
+      if (isLocalDraftThread) {
+        setDraftThreadContext(composerDraftTarget, {
+          envMode: "worktree",
+          branch: defaultBranchName,
+          worktreePath: null,
+        });
+      }
+      scheduleComposerFocus();
+    },
+    [
+      canOverrideServerThreadEnvMode,
+      composerDraftTarget,
+      isLocalDraftThread,
+      scheduleComposerFocus,
+      setDraftThreadContext,
+      setPendingServerThreadBranch,
+      setPendingServerThreadEnvMode,
+    ],
+  );
 
   const onExpandTimelineImage = useCallback((preview: ExpandedImagePreview) => {
     setExpandedImage(preview);
@@ -3395,6 +3422,7 @@ export default function ChatView(props: ChatViewProps) {
               threadId={activeThread.id}
               {...(routeKind === "draft" && draftId ? { draftId } : {})}
               onEnvModeChange={onEnvModeChange}
+              onSelectWorktreeFromDefault={onSelectWorktreeFromDefault}
               {...(canOverrideServerThreadEnvMode ? { effectiveEnvModeOverride: envMode } : {})}
               {...(canOverrideServerThreadEnvMode
                 ? {
