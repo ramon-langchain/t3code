@@ -430,6 +430,13 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
               issue: `Expected provider '${PROVIDER}' but received '${input.provider}'.`,
             });
           }
+          if (input.runtimeMode === "classifier") {
+            return yield* new ProviderAdapterValidationError({
+              provider: PROVIDER,
+              operation: "startSession",
+              issue: `Runtime mode 'classifier' is only supported by the Claude Agent provider.`,
+            });
+          }
           if (!input.cwd?.trim()) {
             return yield* new ProviderAdapterValidationError({
               provider: PROVIDER,

@@ -988,6 +988,13 @@ export function makeOpenCodeAdapterLive(options?: OpenCodeAdapterLiveOptions) {
 
       const startSession: OpenCodeAdapterShape["startSession"] = Effect.fn("startSession")(
         function* (input) {
+          if (input.runtimeMode === "classifier") {
+            return yield* new ProviderAdapterValidationError({
+              provider: PROVIDER,
+              operation: "startSession",
+              issue: `Runtime mode 'classifier' is only supported by the Claude Agent provider.`,
+            });
+          }
           const settings = yield* serverSettings.getSettings.pipe(
             Effect.mapError(
               (cause) =>

@@ -93,6 +93,7 @@ import {
   LockIcon,
   LockOpenIcon,
   PenLineIcon,
+  ShieldCheckIcon,
   XIcon,
 } from "lucide-react";
 import { proposedPlanTitle } from "../../proposedPlan";
@@ -121,6 +122,11 @@ const runtimeModeConfig: Record<
     description: "Auto-approve edits, ask before other actions.",
     icon: PenLineIcon,
   },
+  classifier: {
+    label: "Classifier",
+    description: "Anthropic's safety classifier reviews each action. Claude only.",
+    icon: ShieldCheckIcon,
+  },
   "full-access": {
     label: "Full access",
     description: "Allow commands and edits without prompts.",
@@ -128,7 +134,16 @@ const runtimeModeConfig: Record<
   },
 };
 
-const runtimeModeOptions = Object.keys(runtimeModeConfig) as RuntimeMode[];
+const CLASSIFIER_ONLY_PROVIDERS: ReadonlySet<ProviderKind> = new Set(["claudeAgent"]);
+
+const isRuntimeModeAvailableForProvider = (mode: RuntimeMode, provider: ProviderKind): boolean =>
+  mode === "classifier" ? CLASSIFIER_ONLY_PROVIDERS.has(provider) : true;
+
+const visibleRuntimeModeOptions = (provider: ProviderKind): RuntimeMode[] =>
+  (Object.keys(runtimeModeConfig) as RuntimeMode[]).filter((mode) =>
+    isRuntimeModeAvailableForProvider(mode, provider),
+  );
+
 const COMPOSER_PATH_QUERY_DEBOUNCE_MS = 120;
 const EMPTY_PROJECT_ENTRIES: ProjectEntry[] = [];
 
@@ -164,6 +179,7 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
   showInteractionModeToggle: boolean;
   interactionMode: ProviderInteractionMode;
   runtimeMode: RuntimeMode;
+  selectedProvider: ProviderKind;
   showPlanToggle: boolean;
   planSidebarLabel: string;
   planSidebarOpen: boolean;
@@ -173,6 +189,7 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
 }) {
   const runtimeModeOption = runtimeModeConfig[props.runtimeMode];
   const RuntimeModeIcon = runtimeModeOption.icon;
+  const visibleModes = visibleRuntimeModeOptions(props.selectedProvider);
 
   return (
     <>
@@ -217,7 +234,7 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
           <SelectValue>{runtimeModeOption.label}</SelectValue>
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
-          {runtimeModeOptions.map((mode) => {
+          {visibleModes.map((mode) => {
             const option = runtimeModeConfig[mode];
             const OptionIcon = option.icon;
             return (
@@ -1908,6 +1925,7 @@ export const ChatComposer = memo(
                       planSidebarLabel={planSidebarLabel}
                       planSidebarOpen={planSidebarOpen}
                       runtimeMode={runtimeMode}
+                      selectedProvider={selectedProvider}
                       showInteractionModeToggle={composerProviderControls.showInteractionModeToggle}
                       traitsMenuContent={providerTraitsMenuContent}
                       onToggleInteractionMode={toggleInteractionMode}
@@ -1931,6 +1949,7 @@ export const ChatComposer = memo(
                         }
                         interactionMode={interactionMode}
                         runtimeMode={runtimeMode}
+                        selectedProvider={selectedProvider}
                         showPlanToggle={showPlanSidebarToggle}
                         planSidebarLabel={planSidebarLabel}
                         planSidebarOpen={planSidebarOpen}

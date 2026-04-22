@@ -3138,11 +3138,19 @@ export default function ChatView(props: ChatViewProps) {
         nextModelSelection,
       );
       setStickyComposerModelSelection(nextModelSelection);
+      // Classifier runtime mode is only supported under the Claude Agent
+      // provider. Migrate silently on provider switch so the user doesn't hit
+      // a runtime error at first turn.
+      if (runtimeMode === "classifier" && resolvedProvider !== "claudeAgent") {
+        handleRuntimeModeChange(DEFAULT_RUNTIME_MODE);
+      }
       scheduleComposerFocus();
     },
     [
       activeThread,
+      handleRuntimeModeChange,
       lockedProvider,
+      runtimeMode,
       scheduleComposerFocus,
       setComposerDraftModelSelection,
       setStickyComposerModelSelection,
