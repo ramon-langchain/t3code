@@ -11,7 +11,9 @@ import {
   resolveEnvModeLabel,
   resolveBranchToolbarValue,
   resolveLockedWorkspaceLabel,
+  resolveWorktreeFromDefaultLabel,
   shouldIncludeBranchPickerItem,
+  shouldOfferWorktreeFromDefault,
 } from "./BranchToolbar.logic";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
@@ -155,6 +157,54 @@ describe("resolveCurrentWorkspaceLabel", () => {
 
   it("describes the active checkout as a worktree when one is attached", () => {
     expect(resolveCurrentWorkspaceLabel("/repo/.t3/worktrees/feature-a")).toBe("Current worktree");
+  });
+});
+
+describe("resolveWorktreeFromDefaultLabel", () => {
+  it("formats the default-branch worktree option label", () => {
+    expect(resolveWorktreeFromDefaultLabel("main")).toBe("New worktree off of main");
+  });
+});
+
+describe("shouldOfferWorktreeFromDefault", () => {
+  it("offers the shortcut when the current branch differs from the default", () => {
+    expect(
+      shouldOfferWorktreeFromDefault({
+        activeWorktreePath: null,
+        defaultBranchName: "main",
+        currentBranchName: "feature/demo",
+      }),
+    ).toBe(true);
+  });
+
+  it("hides the shortcut when already on the default branch", () => {
+    expect(
+      shouldOfferWorktreeFromDefault({
+        activeWorktreePath: null,
+        defaultBranchName: "main",
+        currentBranchName: "main",
+      }),
+    ).toBe(false);
+  });
+
+  it("hides the shortcut when an active worktree is attached", () => {
+    expect(
+      shouldOfferWorktreeFromDefault({
+        activeWorktreePath: "/repo/.t3/worktrees/feature-a",
+        defaultBranchName: "main",
+        currentBranchName: "feature/demo",
+      }),
+    ).toBe(false);
+  });
+
+  it("hides the shortcut when the default branch name is unknown", () => {
+    expect(
+      shouldOfferWorktreeFromDefault({
+        activeWorktreePath: null,
+        defaultBranchName: null,
+        currentBranchName: "feature/demo",
+      }),
+    ).toBe(false);
   });
 });
 

@@ -5,6 +5,9 @@ import {
   resolveCurrentWorkspaceLabel,
   resolveEnvModeLabel,
   resolveLockedWorkspaceLabel,
+  resolveWorktreeFromDefaultLabel,
+  shouldOfferWorktreeFromDefault,
+  WORKTREE_FROM_DEFAULT_SELECT_VALUE,
   type EnvMode,
 } from "./BranchToolbar.logic";
 import {
@@ -21,22 +24,40 @@ interface BranchToolbarEnvModeSelectorProps {
   envLocked: boolean;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
+  defaultBranchName: string | null;
+  currentBranchName: string | null;
   onEnvModeChange: (mode: EnvMode) => void;
+  onSelectWorktreeFromDefault: (defaultBranchName: string) => void;
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
   envLocked,
   effectiveEnvMode,
   activeWorktreePath,
+  defaultBranchName,
+  currentBranchName,
   onEnvModeChange,
+  onSelectWorktreeFromDefault,
 }: BranchToolbarEnvModeSelectorProps) {
-  const envModeItems = useMemo(
-    () => [
+  const offerWorktreeFromDefault = shouldOfferWorktreeFromDefault({
+    activeWorktreePath,
+    defaultBranchName,
+    currentBranchName,
+  });
+
+  const envModeItems = useMemo(() => {
+    const items: Array<{ value: string; label: string }> = [
       { value: "local", label: resolveCurrentWorkspaceLabel(activeWorktreePath) },
       { value: "worktree", label: resolveEnvModeLabel("worktree") },
-    ],
-    [activeWorktreePath],
-  );
+    ];
+    if (offerWorktreeFromDefault && defaultBranchName) {
+      items.push({
+        value: WORKTREE_FROM_DEFAULT_SELECT_VALUE,
+        label: resolveWorktreeFromDefaultLabel(defaultBranchName),
+      });
+    }
+    return items;
+  }, [activeWorktreePath, defaultBranchName, offerWorktreeFromDefault]);
 
   if (envLocked) {
     return (
@@ -59,7 +80,16 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   return (
     <Select
       value={effectiveEnvMode}
-      onValueChange={(value) => onEnvModeChange(value as EnvMode)}
+      onValueChange={(value) => {
+        const raw = value as string;
+        if (raw === WORKTREE_FROM_DEFAULT_SELECT_VALUE) {
+          if (defaultBranchName) {
+            onSelectWorktreeFromDefault(defaultBranchName);
+          }
+          return;
+        }
+        onEnvModeChange(raw as EnvMode);
+      }}
       items={envModeItems}
     >
       <SelectTrigger variant="ghost" size="xs" className="font-medium" aria-label="Workspace">
@@ -91,6 +121,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               {resolveEnvModeLabel("worktree")}
             </span>
           </SelectItem>
+          {offerWorktreeFromDefault && defaultBranchName ? (
+            <SelectItem value={WORKTREE_FROM_DEFAULT_SELECT_VALUE}>
+              <span className="inline-flex items-center gap-1.5">
+                <FolderGit2Icon className="size-3" />
+                {resolveWorktreeFromDefaultLabel(defaultBranchName)}
+              </span>
+            </SelectItem>
+          ) : null}
         </SelectGroup>
       </SelectPopup>
     </Select>
