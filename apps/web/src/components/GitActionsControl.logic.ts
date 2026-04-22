@@ -342,6 +342,7 @@ export function resolveThreadBranchUpdate(
 export function resolveLiveThreadBranchUpdate(input: {
   threadBranch: string | null;
   gitStatus: GitStatusResult | null;
+  worktreeBranchPrefix: string;
 }): { branch: string | null } | null {
   if (!input.gitStatus) {
     return null;
@@ -358,8 +359,8 @@ export function resolveLiveThreadBranchUpdate(input: {
   if (
     input.threadBranch !== null &&
     input.gitStatus.branch !== null &&
-    !isTemporaryWorktreeBranch(input.threadBranch) &&
-    isTemporaryWorktreeBranch(input.gitStatus.branch)
+    !isTemporaryWorktreeBranch(input.threadBranch, input.worktreeBranchPrefix) &&
+    isTemporaryWorktreeBranch(input.gitStatus.branch, input.worktreeBranchPrefix)
   ) {
     return null;
   }

@@ -987,6 +987,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "feature/old-branch",
       gitStatus: status({ branch: "effect-atom" }),
+      worktreeBranchPrefix: "t3code",
     });
 
     assert.deepEqual(update, {
@@ -998,6 +999,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "feature/old-branch",
       gitStatus: null,
+      worktreeBranchPrefix: "t3code",
     });
 
     assert.equal(update, null);
@@ -1007,6 +1009,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "effect-atom",
       gitStatus: status({ branch: "effect-atom" }),
+      worktreeBranchPrefix: "t3code",
     });
 
     assert.equal(update, null);
@@ -1016,6 +1019,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "effect-atom",
       gitStatus: status({ branch: null }),
+      worktreeBranchPrefix: "t3code",
     });
 
     assert.equal(update, null);
@@ -1025,6 +1029,17 @@ describe("resolveLiveThreadBranchUpdate", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "t3code/github-query-rate-limit",
       gitStatus: status({ branch: "t3code/bda76797" }),
+      worktreeBranchPrefix: "t3code",
+    });
+
+    assert.equal(update, null);
+  });
+
+  it("respects a custom configured worktree branch prefix", () => {
+    const update = resolveLiveThreadBranchUpdate({
+      threadBranch: "agent/github-query-rate-limit",
+      gitStatus: status({ branch: "agent/bda76797" }),
+      worktreeBranchPrefix: "agent",
     });
 
     assert.equal(update, null);

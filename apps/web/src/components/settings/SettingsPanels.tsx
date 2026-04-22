@@ -19,7 +19,10 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
+import {
+  DEFAULT_UNIFIED_SETTINGS,
+  isValidWorktreeBranchPrefix,
+} from "@t3tools/contracts/settings";
 import { normalizeModelSlug } from "@t3tools/shared/model";
 import { createModelSelection } from "@t3tools/shared/model";
 import { Equal } from "effect";
@@ -243,6 +246,91 @@ function ProviderLastChecked({ lastCheckedAt }: { lastCheckedAt: string | null }
         <>Checked {lastCheckedRelative.value}</>
       )}
     </span>
+  );
+}
+
+function WorktreeBranchPrefixRow(props: {
+  value: string;
+  defaultValue: string;
+  onChange: (next: string) => void;
+}) {
+  const { value, defaultValue, onChange } = props;
+  const [draft, setDraft] = useState(value);
+  const [isFocused, setIsFocused] = useState(false);
+
+  // Keep the draft in sync when the persisted value changes from elsewhere
+  // and the input is not being edited.
+  const lastValueRef = useRef(value);
+  if (!isFocused && lastValueRef.current !== value) {
+    lastValueRef.current = value;
+    setDraft(value);
+  }
+
+  const trimmed = draft.trim();
+  const isValid = trimmed.length === 0 || isValidWorktreeBranchPrefix(trimmed);
+
+  const commit = useCallback(() => {
+    if (trimmed.length === 0) {
+      onChange(defaultValue);
+      setDraft(defaultValue);
+      return;
+    }
+    if (!isValidWorktreeBranchPrefix(trimmed)) {
+      setDraft(value);
+      return;
+    }
+    if (trimmed !== value) {
+      onChange(trimmed);
+    }
+  }, [defaultValue, onChange, trimmed, value]);
+
+  return (
+    <SettingsRow
+      title="Worktree branch prefix"
+      description="Prefix used when generating temporary worktree branch names. Letters, numbers, '.', '_', or '-' only."
+      resetAction={
+        value !== defaultValue ? (
+          <SettingResetButton
+            label="worktree branch prefix"
+            onClick={() => {
+              setDraft(defaultValue);
+              onChange(defaultValue);
+            }}
+          />
+        ) : null
+      }
+      control={
+        <div className="flex flex-col items-end gap-1">
+          <Input
+            className="w-full sm:w-72"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => {
+              setIsFocused(false);
+              commit();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              } else if (event.key === "Escape") {
+                setDraft(value);
+                event.currentTarget.blur();
+              }
+            }}
+            placeholder={defaultValue}
+            spellCheck={false}
+            aria-label="Worktree branch prefix"
+            aria-invalid={!isValid}
+          />
+          {!isValid ? (
+            <span className="text-xs text-destructive">
+              Use only letters, numbers, '.', '_', or '-'.
+            </span>
+          ) : null}
+        </div>
+      }
+    />
   );
 }
 
@@ -482,6 +570,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
         ? ["Add project base directory"]
         : []),
+      ...(settings.worktreeBranchPrefix !== DEFAULT_UNIFIED_SETTINGS.worktreeBranchPrefix
+        ? ["Worktree branch prefix"]
+        : []),
       ...(settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive
         ? ["Archive confirmation"]
         : []),
@@ -497,6 +588,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.confirmThreadArchive,
       settings.confirmThreadDelete,
       settings.addProjectBaseDirectory,
+      settings.worktreeBranchPrefix,
       settings.defaultThreadEnvMode,
       settings.diffWordWrap,
       settings.enableAssistantStreaming,
@@ -1013,6 +1105,12 @@ export function GeneralSettingsPanel() {
               aria-label="Add project base directory"
             />
           }
+        />
+
+        <WorktreeBranchPrefixRow
+          value={settings.worktreeBranchPrefix}
+          defaultValue={DEFAULT_UNIFIED_SETTINGS.worktreeBranchPrefix}
+          onChange={(next) => updateSettings({ worktreeBranchPrefix: next })}
         />
 
         <SettingsRow

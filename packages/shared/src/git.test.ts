@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyGitStatusStreamEvent,
   buildTemporaryWorktreeBranchName,
+  DEFAULT_WORKTREE_BRANCH_PREFIX,
   isTemporaryWorktreeBranch,
   normalizeGitRemoteUrl,
   parseGitHubRepositoryNameWithOwnerFromRemoteUrl,
-  WORKTREE_BRANCH_PREFIX,
 } from "./git.ts";
 
 describe("normalizeGitRemoteUrl", () => {
@@ -54,20 +54,36 @@ describe("parseGitHubRepositoryNameWithOwnerFromRemoteUrl", () => {
 });
 
 describe("isTemporaryWorktreeBranch", () => {
+  const prefix = DEFAULT_WORKTREE_BRANCH_PREFIX;
+
   it("matches the generated temporary worktree branch format", () => {
-    expect(isTemporaryWorktreeBranch(buildTemporaryWorktreeBranchName())).toBe(true);
+    expect(isTemporaryWorktreeBranch(buildTemporaryWorktreeBranchName(prefix), prefix)).toBe(true);
   });
 
   it("matches generated temporary worktree branches", () => {
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/deadbeef`)).toBe(true);
-    expect(isTemporaryWorktreeBranch(` ${WORKTREE_BRANCH_PREFIX}/deadbeef `)).toBe(true);
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/DEADBEEF`)).toBe(true);
+    expect(isTemporaryWorktreeBranch(`${prefix}/deadbeef`, prefix)).toBe(true);
+    expect(isTemporaryWorktreeBranch(` ${prefix}/deadbeef `, prefix)).toBe(true);
+    expect(isTemporaryWorktreeBranch(`${prefix}/DEADBEEF`, prefix)).toBe(true);
   });
 
   it("rejects non-temporary branch names", () => {
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/feature/demo`)).toBe(false);
-    expect(isTemporaryWorktreeBranch("main")).toBe(false);
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/deadbeef-extra`)).toBe(false);
+    expect(isTemporaryWorktreeBranch(`${prefix}/feature/demo`, prefix)).toBe(false);
+    expect(isTemporaryWorktreeBranch("main", prefix)).toBe(false);
+    expect(isTemporaryWorktreeBranch(`${prefix}/deadbeef-extra`, prefix)).toBe(false);
+  });
+
+  it("honors a custom configured prefix", () => {
+    const custom = "agent";
+    expect(buildTemporaryWorktreeBranchName(custom)).toMatch(/^agent\/[0-9a-f]{8}$/);
+    expect(isTemporaryWorktreeBranch(`${custom}/deadbeef`, custom)).toBe(true);
+    // Branches with the default prefix should not match under a custom prefix.
+    expect(isTemporaryWorktreeBranch(`${prefix}/deadbeef`, custom)).toBe(false);
+  });
+
+  it("falls back to the default prefix when an invalid prefix is supplied", () => {
+    const branch = buildTemporaryWorktreeBranchName("not valid/");
+    expect(branch.startsWith(`${DEFAULT_WORKTREE_BRANCH_PREFIX}/`)).toBe(true);
+    expect(isTemporaryWorktreeBranch(branch, "not valid/")).toBe(true);
   });
 });
 

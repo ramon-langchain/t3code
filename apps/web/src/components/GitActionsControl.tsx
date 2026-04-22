@@ -47,6 +47,7 @@ import {
   gitRunStackedActionMutationOptions,
 } from "~/lib/gitReactQuery";
 import { refreshGitStatus, useGitStatus } from "~/lib/gitStatusState";
+import { useSettings } from "~/hooks/useSettings";
 import { newCommandId, randomUUID } from "~/lib/utils";
 import { resolvePathLinkTarget } from "~/terminal-links";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -359,6 +360,8 @@ export default function GitActionsControl({
     activeDraftThread?.envMode === "worktree" &&
     activeDraftThread.worktreePath === null;
 
+  const worktreeBranchPrefix = useSettings((s) => s.worktreeBranchPrefix);
+
   useEffect(() => {
     if (isGitActionRunning || isSelectingWorktreeBase) {
       return;
@@ -367,6 +370,7 @@ export default function GitActionsControl({
     const branchUpdate = resolveLiveThreadBranchUpdate({
       threadBranch: activeServerThread?.branch ?? activeDraftThread?.branch ?? null,
       gitStatus: gitStatusForActions,
+      worktreeBranchPrefix,
     });
     if (!branchUpdate) {
       return;
@@ -380,6 +384,7 @@ export default function GitActionsControl({
     isGitActionRunning,
     isSelectingWorktreeBase,
     persistThreadBranchSync,
+    worktreeBranchPrefix,
   ]);
 
   const isDefaultBranch = useMemo(() => {

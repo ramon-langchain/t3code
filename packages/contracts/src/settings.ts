@@ -69,6 +69,34 @@ export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientS
 export const ThreadEnvMode = Schema.Literals(["local", "worktree"]);
 export type ThreadEnvMode = typeof ThreadEnvMode.Type;
 
+export const DEFAULT_WORKTREE_BRANCH_PREFIX = "t3code";
+
+/**
+ * Validates a worktree branch prefix: must start with an alphanumeric and
+ * contain only alphanumerics, `.`, `_`, or `-`. No slashes (the slash is
+ * appended when a branch is built from the prefix). No regex metacharacters
+ * so the prefix is safe to embed in a RegExp.
+ */
+export const WORKTREE_BRANCH_PREFIX_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export function isValidWorktreeBranchPrefix(value: string): boolean {
+  return WORKTREE_BRANCH_PREFIX_PATTERN.test(value);
+}
+
+const WorktreeBranchPrefixSetting = TrimmedString.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transformOrFail({
+      decode: (value) =>
+        value.length === 0 || !isValidWorktreeBranchPrefix(value)
+          ? Effect.succeed(DEFAULT_WORKTREE_BRANCH_PREFIX)
+          : Effect.succeed(value),
+      encode: (value) => Effect.succeed(value),
+    }),
+  ),
+  Schema.withDecodingDefault(Effect.succeed(DEFAULT_WORKTREE_BRANCH_PREFIX)),
+);
+
 const makeBinaryPathSetting = (fallback: string) =>
   TrimmedString.pipe(
     Schema.decodeTo(
@@ -125,6 +153,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("local" as const satisfies ThreadEnvMode)),
   ),
   addProjectBaseDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  worktreeBranchPrefix: WorktreeBranchPrefixSetting,
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
@@ -251,6 +280,7 @@ export const ServerSettingsPatch = Schema.Struct({
   enableAssistantStreaming: Schema.optionalKey(Schema.Boolean),
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   addProjectBaseDirectory: Schema.optionalKey(Schema.String),
+  worktreeBranchPrefix: Schema.optionalKey(Schema.String),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
   observability: Schema.optionalKey(
     Schema.Struct({
