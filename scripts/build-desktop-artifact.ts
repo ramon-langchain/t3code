@@ -871,11 +871,32 @@ const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* (
   for (const entry of stageEntries) {
     const from = path.join(stageDistDir, entry);
     const stat = yield* fs.stat(from).pipe(Effect.catch(() => Effect.succeed(null)));
-    if (!stat || stat.type !== "File") continue;
+    if (!stat) continue;
 
-    const to = path.join(options.outputDir, entry);
-    yield* fs.copyFile(from, to);
-    copiedArtifacts.push(to);
+    if (stat.type === "File") {
+      const to = path.join(options.outputDir, entry);
+      yield* fs.copyFile(from, to);
+      copiedArtifacts.push(to);
+      continue;
+    }
+
+    if (stat.type === "Directory") {
+      // electron-builder nests .app bundles under dist/<platform>-<arch>/; surface them as artifacts.
+      const innerEntries = yield* fs
+        .readDirectory(from)
+        .pipe(Effect.catch(() => Effect.succeed<ReadonlyArray<string>>([])));
+      for (const inner of innerEntries) {
+        if (!inner.endsWith(".app")) continue;
+        const innerFrom = path.join(from, inner);
+        const innerTo = path.join(options.outputDir, entry, inner);
+        yield* fs.remove(innerTo, { recursive: true, force: true }).pipe(Effect.ignore);
+        yield* fs.makeDirectory(path.dirname(innerTo), { recursive: true });
+        // Framework bundles inside .app rely on symlinks that Node's fs.cp dereferences,
+        // corrupting the bundle. `ditto` preserves symlinks, xattrs, and code signatures.
+        yield* runCommand(ChildProcess.make("ditto", [innerFrom, innerTo]));
+        copiedArtifacts.push(innerTo);
+      }
+    }
   }
 
   if (copiedArtifacts.length === 0) {
